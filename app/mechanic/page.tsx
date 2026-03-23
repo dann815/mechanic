@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, getStaticToolName, isStaticToolUIPart } from "ai";
 import { Streamdown } from "streamdown";
 
 const styles = {
@@ -34,6 +34,14 @@ const styles = {
   suggestionRow: "flex flex-wrap gap-2",
   suggestionButton:
     "rounded-full border border-zinc-300 px-3 py-1 text-xs text-zinc-700 transition hover:border-black hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
+  toolPanel:
+    "rounded-md border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/30",
+  toolTitle:
+    "mb-2 text-[11px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300",
+  toolBody: "space-y-2 text-sm",
+  toolMeta: "text-xs text-zinc-600 dark:text-zinc-400",
+  sourceList: "mt-2 list-disc space-y-1 pl-4 text-xs",
+  sourceItem: "text-zinc-700 dark:text-zinc-300",
 };
 
 const defaultSuggestions = [
@@ -94,6 +102,114 @@ export default function MechanicPage() {
                       </div>
                     </div>
                   );
+                }
+
+                if (isStaticToolUIPart(part)) {
+                  const toolName = getStaticToolName(part);
+
+                  if (
+                    toolName === "lookupRepairGuide" &&
+                    part.state === "output-available"
+                  ) {
+                    const output = part.output as
+                      | {
+                          found: true;
+                          confidence?: number;
+                          matchedRepair?: string;
+                          guide?: string;
+                          sources?: Array<{
+                            title: string;
+                            category: string;
+                            confidence: number;
+                            snippet: string;
+                          }>;
+                        }
+                      | {
+                          found: false;
+                          needsClarification?: boolean;
+                          confidence?: number;
+                          clarifyingQuestion?: string;
+                          topMatches?: Array<{
+                            title: string;
+                            category: string;
+                            confidence: number;
+                          }>;
+                          availableGuides?: string[];
+                        };
+
+                    return (
+                      <div key={idx} className={styles.toolPanel}>
+                        <p className={styles.toolTitle}>Lookup Repair Guide</p>
+                        <div className={styles.toolBody}>
+                          {output.found ? (
+                            <>
+                              <p className={styles.toolMeta}>
+                                Match: {output.matchedRepair ?? "Best match"}
+                                {typeof output.confidence === "number" &&
+                                  ` (${Math.round(output.confidence * 100)}% confidence)`}
+                              </p>
+                              {output.guide && (
+                                <div className={styles.messageText}>
+                                  <Streamdown>{output.guide}</Streamdown>
+                                </div>
+                              )}
+                              {output.sources && output.sources.length > 0 && (
+                                <ul className={styles.sourceList}>
+                                  {output.sources.slice(0, 3).map((source) => (
+                                    <li
+                                      key={`${source.title}-${source.category}`}
+                                      className={styles.sourceItem}
+                                    >
+                                      <strong>{source.title}</strong> ({source.category},{" "}
+                                      {Math.round(source.confidence * 100)}%)
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <p className={styles.toolMeta}>
+                                {output.needsClarification
+                                  ? "Low-confidence retrieval. Clarification requested."
+                                  : "No exact grounded match found."}
+                              </p>
+                              {output.clarifyingQuestion && (
+                                <p>{output.clarifyingQuestion}</p>
+                              )}
+                              {output.topMatches && output.topMatches.length > 0 && (
+                                <ul className={styles.sourceList}>
+                                  {output.topMatches.map((match) => (
+                                    <li
+                                      key={`${match.title}-${match.category}`}
+                                      className={styles.sourceItem}
+                                    >
+                                      <strong>{match.title}</strong> ({match.category},{" "}
+                                      {Math.round(match.confidence * 100)}%)
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (
+                    toolName === "lookupRepairGuide" &&
+                    (part.state === "input-available" || part.state === "input-streaming")
+                  ) {
+                    return (
+                      <div key={idx} className={styles.toolPanel}>
+                        <p className={styles.toolTitle}>Lookup Repair Guide</p>
+                        <p className={styles.toolMeta}>
+                          Searching knowledge base for grounded repair guidance...
+                        </p>
+                      </div>
+                    );
+                  }
                 }
 
                 if (
