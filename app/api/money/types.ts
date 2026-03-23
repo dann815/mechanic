@@ -1,6 +1,8 @@
-import { InferUITools, UIDataTypes, UIMessage } from "ai";
-import { tools } from "./tools";
+import { InferAgentUIMessage, InferUITools } from "ai";
+import { moneyAgent } from "./agent";
 
-export type MoneyTools = InferUITools<typeof tools>;
+export type MoneyUIMessage = InferAgentUIMessage<typeof moneyAgent>;
 
-export type MoneyUIMessage = UIMessage<never, UIDataTypes, MoneyTools>;
+export type MoneyTools = InferUITools<
+  (typeof moneyAgent)["settings"]["tools"]
+>;
