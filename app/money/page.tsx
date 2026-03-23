@@ -55,24 +55,36 @@ const defaultSuggestions = [
 
 export default function MoneyPage() {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, addToolApprovalResponse, status, stop, error } =
+  const {
+    messages,
+    sendMessage,
+    addToolApprovalResponse,
+    status,
+    stop,
+    error,
+  } =
+    // DK: useChat was already great for React wiring to the HTTP SSE stream
+    // DK: This property `sendAutomaticallyWhen` with the very long `lastAssistantMessageIsCompleteWithApprovalResponses` implements a "approve before payment" elevated access workflow
     useChat<MoneyUIMessage>({
       transport: new DefaultChatTransport({ api: "/api/money" }),
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+      sendAutomaticallyWhen:
+        lastAssistantMessageIsCompleteWithApprovalResponses,
     });
 
+  // DK: parts is available after the messages have been processed by the SDK's Agent methods
+  // DK: we check here if there's any tool calls pending approval so as to disable the input and the other tool calls from starting while waiting for the user's response
   const pendingToolCallConfirmation = messages.some((m) =>
     m.parts?.some(
-      (part) =>
-        isStaticToolUIPart(part) &&
-        part.state === "approval-requested",
+      (part) => isStaticToolUIPart(part) && part.state === "approval-requested",
     ),
   );
 
   return (
     <div className={styles.page}>
       <div className={styles.backRow}>
-        <Link href="/" className={styles.backLink}>&larr; Back</Link>
+        <Link href="/" className={styles.backLink}>
+          &larr; Back
+        </Link>
         <h1 className={styles.title}>Money Chat</h1>
       </div>
       <p className={styles.subtitle}>
@@ -144,7 +156,11 @@ export default function MoneyPage() {
                       <div key={idx} className={styles.panel}>
                         <p className={styles.plainText}>
                           Approve payment for{" "}
-                          {(part.input as { serviceName?: string })?.serviceName}?
+                          {
+                            (part.input as { serviceName?: string })
+                              ?.serviceName
+                          }
+                          ?
                         </p>
                         <div className={styles.actionRow}>
                           <button
@@ -198,7 +214,9 @@ export default function MoneyPage() {
 
                   return (
                     <div key={idx} className={styles.panel}>
-                      <p className={styles.mutedText}>Processing {toolName}...</p>
+                      <p className={styles.mutedText}>
+                        Processing {toolName}...
+                      </p>
                     </div>
                   );
                 }
