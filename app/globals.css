@@ -23,3 +23,55 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Money chat statement output styling */
+.money-tool-output-statements {
+  position: relative;
+  overflow: hidden;
+}
+
+.money-tool-output-statements::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    color-mix(in oklab, #000 6%, transparent) 0,
+    color-mix(in oklab, #000 6%, transparent) 1px,
+    transparent 1px,
+    transparent 28px
+  );
+  opacity: 0.18;
+}
+
+.money-tool-output-statements > * {
+  position: relative;
+  z-index: 1;
+}
+
+.money-tool-output-statements .statement-content {
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+}
+
+.money-tool-output-statements .statement-content p {
+  margin: 0;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed color-mix(in oklab, currentColor 22%, transparent);
+}
+
+.money-tool-output-statements .statement-content p:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.money-tool-output-statements .statement-content strong {
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .money-tool-output-statements::before {
+    opacity: 0.11;
+  }
+}

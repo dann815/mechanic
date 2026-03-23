@@ -46,6 +46,9 @@ const styles = {
   suggestionRow: "flex flex-wrap gap-2",
   suggestionButton:
     "rounded-full border border-zinc-300 px-3 py-1 text-xs text-zinc-700 transition hover:border-black hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
+  statementPanel:
+    "money-tool-output money-tool-output-statements border-amber-300/70 bg-amber-50/70 shadow-sm dark:border-amber-900/70 dark:bg-amber-950/30",
+  statementContent: "statement-content mt-2",
 };
 
 const defaultSuggestions = [
@@ -187,11 +190,18 @@ export default function MoneyPage() {
                   }
 
                   if (part.state === "output-available") {
+                    const isStatementTool = toolName === "seeStatements";
                     return (
-                      <div key={idx} className={styles.panel}>
+                      <div
+                        key={idx}
+                        className={`${styles.panel} ${isStatementTool ? styles.statementPanel : ""}`}
+                        data-tool-output={toolName}
+                      >
                         <p className={styles.mutedText}>Processed {toolName}</p>
                         {part.output && typeof part.output === "string" && (
-                          <div className={styles.plainText}>
+                          <div
+                            className={`${styles.plainText} ${isStatementTool ? styles.statementContent : ""}`}
+                          >
                             <Streamdown>{part.output}</Streamdown>
                           </div>
                         )}
