@@ -7,13 +7,9 @@ import {
   DefaultChatTransport,
   getStaticToolName,
   isStaticToolUIPart,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
 import { Streamdown } from "streamdown";
-import { tools } from "@/app/api/money/tools";
-import {
-  APPROVAL,
-  getToolsRequiringConfirmation,
-} from "@/app/api/money/utils";
 import type { MoneyUIMessage, MoneyTools } from "@/app/api/money/types";
 
 const styles = {
@@ -53,25 +49,23 @@ const styles = {
 
 const defaultSuggestions = [
   "Show me my statements",
-  "Pay for the brake pad replacement",
-  "How much was the oil change?",
+  "Pay all outstanding invoices",
+  "What do I still owe?",
 ];
 
 export default function MoneyPage() {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, addToolOutput, status, stop, error } =
+  const { messages, sendMessage, addToolApprovalResponse, status, stop, error } =
     useChat<MoneyUIMessage>({
       transport: new DefaultChatTransport({ api: "/api/money" }),
+      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     });
-
-  const toolsRequiringConfirmation = getToolsRequiringConfirmation(tools);
 
   const pendingToolCallConfirmation = messages.some((m) =>
     m.parts?.some(
       (part) =>
         isStaticToolUIPart(part) &&
-        part.state === "input-available" &&
-        toolsRequiringConfirmation.includes(getStaticToolName(part)),
+        part.state === "approval-requested",
     ),
   );
 
@@ -145,42 +139,35 @@ export default function MoneyPage() {
                   }
                   if (toolName === "suggestFollowUps") return null;
 
-                  if (
-                    toolsRequiringConfirmation.includes(toolName) &&
-                    part.state === "input-available"
-                  ) {
+                  if (part.state === "approval-requested") {
                     return (
                       <div key={idx} className={styles.panel}>
                         <p className={styles.plainText}>
                           Approve payment for{" "}
-                          {(part.input as { serviceName?: string }).serviceName}?
+                          {(part.input as { serviceName?: string })?.serviceName}?
                         </p>
                         <div className={styles.actionRow}>
                           <button
                             type="button"
                             className={styles.approveButton}
-                            onClick={async () => {
-                              await addToolOutput({
-                                toolCallId,
-                                tool: toolName as "makePayment",
-                                output: APPROVAL.YES,
-                              });
-                              sendMessage();
-                            }}
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval.id,
+                                approved: true,
+                              })
+                            }
                           >
                             Approve
                           </button>
                           <button
                             type="button"
                             className={styles.denyButton}
-                            onClick={async () => {
-                              await addToolOutput({
-                                toolCallId,
-                                tool: toolName as "makePayment",
-                                output: APPROVAL.NO,
-                              });
-                              sendMessage();
-                            }}
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval.id,
+                                approved: false,
+                              })
+                            }
                           >
                             Deny
                           </button>

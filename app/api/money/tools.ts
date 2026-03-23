@@ -9,16 +9,9 @@ const serviceInvoices: Record<
     partsCost: number;
     laborRate: number;
     total: number;
+    paid: boolean;
   }
 > = {
-  "brake pad replacement": {
-    description:
-      "Front brake pad replacement — removed worn pads, compressed calipers, installed ceramic pads, test drive completed.",
-    laborHours: 1,
-    partsCost: 85,
-    laborRate: 120,
-    total: 205,
-  },
   "oil change": {
     description:
       "Full synthetic oil change — drained old oil, replaced filter, filled 5W-30 synthetic (4.5 qt), checked levels.",
@@ -26,6 +19,16 @@ const serviceInvoices: Record<
     partsCost: 55,
     laborRate: 120,
     total: 115,
+    paid: true,
+  },
+  "brake pad replacement": {
+    description:
+      "Front brake pad replacement — removed worn pads, compressed calipers, installed ceramic pads, test drive completed.",
+    laborHours: 1,
+    partsCost: 85,
+    laborRate: 120,
+    total: 205,
+    paid: false,
   },
   "timing belt": {
     description:
@@ -34,6 +37,16 @@ const serviceInvoices: Record<
     partsCost: 280,
     laborRate: 120,
     total: 760,
+    paid: false,
+  },
+  "alternator replacement": {
+    description:
+      "Alternator replacement — removed serpentine belt, disconnected wiring harness, swapped alternator, tested charging output at 14.2V.",
+    laborHours: 2,
+    partsCost: 310,
+    laborRate: 120,
+    total: 550,
+    paid: false,
   },
 };
 
@@ -66,13 +79,14 @@ export const seeStatements = tool({
       }
 
       const { key, invoice } = matched;
-      return `Statement for ${key}:\n${invoice.description}\nLabor: ${invoice.laborHours}h × $${invoice.laborRate}/h = $${invoice.laborHours * invoice.laborRate}\nParts: $${invoice.partsCost}\nTotal: $${invoice.total}`;
+      const status = invoice.paid ? "PAID" : "UNPAID";
+      return `Statement for ${key} [${status}]:\n${invoice.description}\nLabor: ${invoice.laborHours}h × $${invoice.laborRate}/h = $${invoice.laborHours * invoice.laborRate}\nParts: $${invoice.partsCost}\nTotal: $${invoice.total}`;
     }
 
     return Object.entries(serviceInvoices)
       .map(
         ([name, inv]) =>
-          `${name}: $${inv.total} (${inv.laborHours}h labor + $${inv.partsCost} parts)`,
+          `${name}: $${inv.total} (${inv.laborHours}h labor + $${inv.partsCost} parts) [${inv.paid ? "PAID" : "UNPAID"}]`,
       )
       .join("\n");
   },
@@ -84,8 +98,32 @@ export const makePayment = tool({
   inputSchema: z.object({
     serviceName: z.string().describe("The service or repair to pay for"),
   }),
-  outputSchema: z.string(),
-  // no execute function — human-in-the-loop confirmation required
+  needsApproval: true,
+  execute: async ({ serviceName }) => {
+    const normalized = serviceName.trim().toLowerCase();
+    const exact = serviceInvoices[normalized];
+    const matched = exact
+      ? { key: normalized, invoice: exact }
+      : (() => {
+          const entry = Object.entries(serviceInvoices).find(
+            ([name]) =>
+              name.includes(normalized) ||
+              normalized.includes(name.split(" ")[0]),
+          );
+          return entry ? { key: entry[0], invoice: entry[1] } : null;
+        })();
+
+    if (!matched) {
+      return `No invoice found for "${serviceName}". Available services: ${Object.keys(serviceInvoices).join(", ")}`;
+    }
+
+    const { key, invoice } = matched;
+    if (invoice.paid) {
+      return `Invoice for "${key}" is already paid. No payment needed.`;
+    }
+
+    return `Payment of $${invoice.total} processed.\n\n${invoice.description}\n\nLabor: ${invoice.laborHours}h × $${invoice.laborRate}/h = $${invoice.laborHours * invoice.laborRate}\nParts: $${invoice.partsCost}\nTotal: $${invoice.total}`;
+  },
 });
 
 export const suggestFollowUps = tool({
